@@ -3,13 +3,16 @@ import { Link } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Text, View } from '@/components/Themed';
 import { weeklyPlan, learningModules } from '@/data/course';
+import { useVocabulary } from '@/lib/vocabularyRepository';
 
 export default function HomeScreen() {
   const completed = weeklyPlan.todayTasks.filter((task) => task.done).length;
   const total = weeklyPlan.todayTasks.length;
+  const { stats } = useVocabulary({ search: '', level: '', status: '' });
+  const vocabularyPercent = stats.total ? Math.round((stats.mastered / stats.total) * 100) : 0;
   return <View style={styles.screen}><StatusBar style="dark" /><ScrollView contentContainerStyle={styles.content}>
     <Text style={styles.eyebrow}>BEC MASTER</Text><Text style={styles.title}>今天也进步一点</Text><Text style={styles.subtitle}>从基础开始，稳步走向商务英语。</Text>
-    <View style={styles.planCard}><View style={styles.planHeader}><View><Text style={styles.cardKicker}>20 周学习计划</Text><Text style={styles.planTitle}>第 1 周 · 英语基础</Text></View><Text style={styles.percent}>12%</Text></View><View style={styles.progressTrack}><View style={styles.progressFill} /></View><Text style={styles.planHint}>每日约 2 小时 · 根据你的表现调整复习</Text></View>
+    <View style={styles.planCard}><View style={styles.planHeader}><View><Text style={styles.cardKicker}>20 周学习计划</Text><Text style={styles.planTitle}>第 1 周 · 英语基础</Text></View><Text style={styles.percent}>{vocabularyPercent}%</Text></View><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.max(vocabularyPercent, 3)}%` }]} /></View><Text style={styles.planHint}>词汇已掌握 {stats.mastered}/{stats.total} · 今日待复习 {stats.due} 个</Text></View>
     <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>今日任务</Text><Text style={styles.counter}>{completed}/{total} 完成</Text></View>
     {weeklyPlan.todayTasks.map((task) => <Pressable key={task.id} style={styles.taskRow}><View style={[styles.taskDot, task.done && styles.taskDone]}>{task.done && <Text style={styles.check}>✓</Text>}</View><View style={styles.taskText}><Text style={styles.taskTitle}>{task.title}</Text><Text style={styles.taskMeta}>{task.duration} 分钟 · {task.type}</Text></View><Text style={styles.chevron}>›</Text></Pressable>)}
     <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>学习模块</Text><Link href="/learn" style={styles.link}>查看全部</Link></View><View style={styles.moduleGrid}>{learningModules.slice(0, 4).map((module) => <Link key={module.id} href="/learn" asChild><Pressable style={styles.moduleCard}><Text style={styles.moduleIcon}>{module.icon}</Text><Text style={styles.moduleTitle}>{module.title}</Text><Text style={styles.moduleSub}>{module.subtitle}</Text></Pressable></Link>)}</View>
