@@ -4,10 +4,11 @@ import { vocabularySeed } from '../data/vocabulary';
 import { migrateDbIfNeeded } from '../lib/database';
 import { nextReview } from '../lib/review';
 import { examPaperSeed } from '../data/exam';
+import { buildBackup, restoreBackup, validateBackup } from '../lib/backupCore';
 
 const source = readFileSync('lib/database.ts', 'utf8');
 for (const table of ['exam_papers', 'exam_drafts', 'exam_attempts']) if (!source.includes(`CREATE TABLE IF NOT EXISTS ${table}`)) throw new Error(`Missing exam table contract: ${table}`);
-for (const table of ['vocabulary', 'vocabulary_progress', 'learning_records', 'reading_materials', 'reading_attempts', 'listening_materials', 'listening_attempts', 'writing_materials', 'writing_drafts', 'writing_attempts', 'speaking_materials', 'speaking_attempts']) if (!source.includes(`CREATE TABLE IF NOT EXISTS ${table}`)) throw new Error(`Missing table contract: ${table}`);
+for (const table of ['vocabulary', 'vocabulary_progress', 'learning_records', 'reading_materials', 'reading_attempts', 'listening_materials', 'listening_attempts', 'writing_materials', 'writing_drafts', 'writing_attempts', 'speaking_materials', 'speaking_attempts', 'app_settings']) if (!source.includes(`CREATE TABLE IF NOT EXISTS ${table}`)) throw new Error(`Missing table contract: ${table}`);
 if (vocabularySeed.length !== 36) throw new Error(`Expected 36 seed entries, got ${vocabularySeed.length}`);
 if (new Set(vocabularySeed.map((item) => item.id)).size !== vocabularySeed.length) throw new Error('Duplicate vocabulary IDs');
 if (new Set(vocabularySeed.map((item) => item.word)).size !== vocabularySeed.length) throw new Error('Duplicate vocabulary words');
@@ -19,7 +20,7 @@ const dbPath = `.vocabulary-test-${Date.now()}.sqlite`;
 const raw = new DatabaseSync(dbPath);
 // Simulate the previous app schema so this validates the real migration path, not a fresh-only database.
 raw.exec(`CREATE TABLE schema_version (version INTEGER NOT NULL); INSERT INTO schema_version VALUES (2); CREATE TABLE study_progress (id INTEGER PRIMARY KEY, task_id TEXT UNIQUE, completed INTEGER, completed_at TEXT); CREATE TABLE study_sessions (id INTEGER PRIMARY KEY, module TEXT, started_at TEXT, duration_seconds INTEGER); CREATE TABLE vocabulary (id TEXT PRIMARY KEY, word TEXT, phonetic TEXT, part_of_speech TEXT, meaning_zh TEXT, example TEXT, collocations TEXT, level TEXT, topic TEXT); CREATE TABLE vocabulary_progress (word_id TEXT PRIMARY KEY, status TEXT DEFAULT 'new', is_favorite INTEGER DEFAULT 0, correct_count INTEGER DEFAULT 0, wrong_count INTEGER DEFAULT 0, streak INTEGER DEFAULT 0, interval_days INTEGER DEFAULT 1, ease REAL DEFAULT 2.5, next_review_at TEXT, last_studied_at TEXT); CREATE TABLE learning_records (id INTEGER PRIMARY KEY, word_id TEXT, action TEXT, occurred_at TEXT, previous_interval INTEGER, next_interval INTEGER, next_review_at TEXT); INSERT INTO vocabulary VALUES ('vocab-arrange', 'old arrange', '/old/', 'v.', '旧释义', 'old example', '[]', '基础', '旧主题'); INSERT INTO vocabulary_progress (word_id, status) VALUES ('vocab-arrange', 'learning');`);
-const adapter = { execAsync: async (sql: string) => raw.exec(sql), getFirstAsync: async <T>(sql: string, ...args: any[]) => raw.prepare(sql).get(...args) as T, getAllAsync: async <T>(sql: string, ...args: any[]) => raw.prepare(sql).all(...args) as T[], runAsync: async (sql: string, ...args: any[]) => raw.prepare(sql).run(...args) };
+const adapter = { execAsync: async (sql: string) => raw.exec(sql), getFirstAsync: async <T>(sql: string, ...args: any[]) => raw.prepare(sql).get(...args) as T, getAllAsync: async <T>(sql: string, ...args: any[]) => raw.prepare(sql).all(...args) as T[], runAsync: async (sql: string, ...args: any[]) => raw.prepare(sql).run(...args), withTransactionAsync: async (work: () => Promise<void>) => { raw.exec('BEGIN'); try { await work(); raw.exec('COMMIT'); } catch (error) { raw.exec('ROLLBACK'); throw error; } } };
 await migrateDbIfNeeded(adapter as any);
 await migrateDbIfNeeded(adapter as any);
 const count = raw.prepare('SELECT COUNT(*) as count FROM vocabulary').get() as { count: number };
@@ -56,7 +57,26 @@ const writingPersistence = reopened.prepare('SELECT d.answer as draft, (SELECT C
 if (writingPersistence.draft !== 'My saved draft' || writingPersistence.attempts !== 1 || writingPersistence.speaking !== 1) throw new Error('Writing/speaking persistence test failed');
 const examPersistence = reopened.prepare('SELECT (SELECT COUNT(*) FROM exam_drafts) as drafts, (SELECT COUNT(*) FROM exam_attempts) as attempts, objective_score as score FROM exam_attempts WHERE paper_id = ?').get(examPaperSeed[0].id) as { drafts: number; attempts: number; score: number };
 if (examPersistence.drafts !== 1 || examPersistence.attempts !== 1 || examPersistence.score !== 1) throw new Error('Exam draft/attempt persistence test failed');
-reopened.close(); rmSync(dbPath, { force: true });
-console.log('Migration, vocabulary/practice seed, six-level distribution, SQLite read/write, review scheduling, state preservation, reading/listening/writing/speaking records, and reopen persistence checks passed.');
+const backupRows: Record<string, Record<string, unknown>[]> = {};
+for (const table of ['schema_version', 'study_progress', 'study_sessions', 'vocabulary', 'vocabulary_progress', 'learning_records', 'reading_materials', 'reading_attempts', 'listening_materials', 'listening_attempts', 'writing_materials', 'writing_drafts', 'writing_attempts', 'speaking_materials', 'speaking_attempts', 'exam_papers', 'exam_drafts', 'exam_attempts', 'app_settings']) backupRows[table] = reopened.prepare(`SELECT * FROM ${table}`).all() as Record<string, unknown>[];
+const backup = buildBackup(backupRows); validateBackup(backup);
+let corruptRejected = false; try { validateBackup({ app: 'BEC MASTER', version: 1, includesRecordings: false, tables: { vocabulary: 'bad' } }); } catch { corruptRejected = true; }
+let versionRejected = false; try { validateBackup({ ...backup, version: 999 }); } catch { versionRejected = true; }
+if (!corruptRejected || !versionRejected) throw new Error('Corrupt or incompatible backup was accepted');
+reopened.close();
+const restoreDb = new DatabaseSync(dbPath);
+const restoreAdapter = { getFirstAsync: async <T>(sql: string, ...args: any[]) => restoreDb.prepare(sql).get(...args) as T, getAllAsync: async <T>(sql: string, ...args: any[]) => restoreDb.prepare(sql).all(...args) as T[], runAsync: async (sql: string, ...args: any[]) => restoreDb.prepare(sql).run(...args), withTransactionAsync: async (work: () => Promise<void>) => { restoreDb.exec('BEGIN'); try { await work(); restoreDb.exec('COMMIT'); } catch (error) { restoreDb.exec('ROLLBACK'); throw error; } } };
+await restoreBackup(restoreAdapter, backup);
+const restoredCount = restoreDb.prepare('SELECT COUNT(*) as count FROM vocabulary').get() as { count: number };
+if (restoredCount.count !== 36) throw new Error('Backup restore count mismatch');
+let rollbackWorked = false; try { await restoreBackup(restoreAdapter, { ...backup, tables: { ...backup.tables, vocabulary: [{ id: 'broken' }] } }); } catch { rollbackWorked = true; }
+const afterRollback = restoreDb.prepare('SELECT COUNT(*) as count FROM vocabulary').get() as { count: number };
+if (!rollbackWorked || afterRollback.count !== 36) throw new Error('Failed restore did not roll back original data');
+restoreDb.close();
+const reopenedAfterRestore = new DatabaseSync(dbPath);
+const finalCount = reopenedAfterRestore.prepare('SELECT COUNT(*) as count FROM vocabulary').get() as { count: number };
+if (finalCount.count !== 36) throw new Error('Restored data did not persist after reopening');
+reopenedAfterRestore.close(); rmSync(dbPath, { force: true });
+console.log('Migration, report data, backup validation, restore persistence, corrupt/incompatible rejection, and transactional rollback checks passed.');
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

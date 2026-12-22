@@ -26,6 +26,7 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     CREATE TABLE IF NOT EXISTS exam_papers (id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, suggested_minutes INTEGER NOT NULL, is_reduced INTEGER NOT NULL DEFAULT 1, payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS exam_drafts (paper_id TEXT PRIMARY KEY NOT NULL REFERENCES exam_papers(id) ON DELETE CASCADE, answers TEXT NOT NULL, elapsed_seconds INTEGER NOT NULL DEFAULT 0, started_at TEXT NOT NULL, updated_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS exam_attempts (id INTEGER PRIMARY KEY NOT NULL, paper_id TEXT NOT NULL REFERENCES exam_papers(id) ON DELETE CASCADE, answers TEXT NOT NULL, objective_score INTEGER NOT NULL, objective_total INTEGER NOT NULL, elapsed_seconds INTEGER NOT NULL, started_at TEXT NOT NULL, submitted_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL, updated_at TEXT NOT NULL);
   `);
   await addColumnIfMissing(db, 'vocabulary', 'phonetic_us', 'TEXT NOT NULL DEFAULT \'\'');
   await addColumnIfMissing(db, 'vocabulary', 'phonetic_uk', 'TEXT NOT NULL DEFAULT \'\'');
@@ -34,12 +35,14 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
   await addColumnIfMissing(db, 'vocabulary', 'level_code', 'TEXT NOT NULL DEFAULT \'L1\'');
   await addColumnIfMissing(db, 'vocabulary', 'level_name', 'TEXT NOT NULL DEFAULT \'基础高频英语\'');
   const result = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) as count FROM schema_version');
-  if (!result || result.count === 0) await db.runAsync('INSERT INTO schema_version (version) VALUES (?)', 6);
-  else if (result.count > 0) await db.runAsync('UPDATE schema_version SET version = MAX(version, ?)', 6);
+  if (!result || result.count === 0) await db.runAsync('INSERT INTO schema_version (version) VALUES (?)', 7);
+  else if (result.count > 0) await db.runAsync('UPDATE schema_version SET version = MAX(version, ?)', 7);
   await seedVocabulary(db);
   await seedPracticeMaterials(db);
   await seedWritingSpeaking(db);
   await seedExamPapers(db);
+  await db.runAsync('INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)', 'daily_goal_minutes', '120', new Date().toISOString());
+  await db.runAsync('INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)', 'speech_rate', '1', new Date().toISOString());
 }
 
 async function seedExamPapers(db: SQLiteDatabase) {
