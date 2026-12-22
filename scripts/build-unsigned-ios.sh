@@ -8,7 +8,11 @@ cd "$ROOT_DIR"
 
 npx expo prebuild --platform ios --no-install
 cd ios
-pod install --deployment
+# Expo prebuild creates the native project on the runner. Because ios/ and
+# Podfile.lock are not committed, deployment mode would reject the generated
+# dependency set as a Podfile change. Allow CocoaPods to create/update the
+# lockfile before xcodebuild runs.
+pod install
 cd "$ROOT_DIR"
 
 WORKSPACE="$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)"

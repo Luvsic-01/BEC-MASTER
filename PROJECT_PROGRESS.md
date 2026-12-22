@@ -219,3 +219,11 @@
 - 已通过本地静态检查：工作流存在、手动触发声明存在、runner 为 macOS、构建目标为 `iphoneos`、未签名参数存在、IPA 中 `Payload` 打包逻辑存在、30 分钟超时存在。
 - Windows 无法运行 `xcodebuild`、CocoaPods、macOS runner 或检查最终 Mach-O 设备架构，因此没有声称已生成或验证真机 IPA。
 - 下一步需要先在 GitHub 网页确认 Actions 页面已识别该 workflow，并在账户 Billing/Plans and usage 页面确认本月 Actions 余额和无付款方式；确认后再决定是否进行一次手动构建。
+
+## 第八阶段：首次构建失败修复（本地已修复，未重跑）
+
+- 第一次 GitHub Actions 运行 `50988144197` 失败于 Job `build` 的 `Build unsigned iphoneos archive` 步骤。
+- 失败命令是 `pod install --deployment`；CocoaPods 报告 `There were changes to the podfile in deployment mode`。
+- 原因是工作流先由 Expo Prebuild 临时生成 `ios` 目录，而项目不提交 `ios/` 和稳定的 `Podfile.lock`；deployment 模式拒绝生成的新增依赖。
+- 已将 `scripts/build-unsigned-ios.sh` 改为普通 `pod install`，允许依赖安装完成后再进入 `xcodebuild`。
+- 未修改业务代码、iOS 构建目标、签名参数、仓库可见性或工作流触发方式；未推送、未重跑 Actions、未消耗新的云构建额度。
