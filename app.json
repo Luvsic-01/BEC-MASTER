@@ -1,14 +1,15 @@
 {
   "expo": {
-    "name": "BEC-MASTER",
-    "slug": "BEC-MASTER",
+    "name": "BEC MASTER",
+    "slug": "bec-master",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "becmaster",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.becmaster.app"
     },
     "android": {
       "adaptiveIcon": {

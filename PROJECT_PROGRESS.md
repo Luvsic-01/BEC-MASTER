@@ -125,6 +125,30 @@
 - Windows 无法实际验证 iPhone 的系统文件选择器、分享面板、文件 App 保存/重新选择、应用杀后台后的 SQLite 恢复表现。
 - Windows 无法验证 iPhone 真机录音文件是否按当前设计明确不随 JSON 备份复制；代码和界面已明确提示“不含录音”。
 
+## 第七阶段：零付费 IPA 构建方案核实（已完成核实，未构建）
+
+- 已核对当前项目使用 Expo SDK 58，未升级 SDK，未重写现有功能。
+- 已核对 Expo 官方 Free 计划：包含每月 15 次 Android 和 15 次 iOS 构建，低优先级队列；这只是 Expo 云构建额度，不包含 Apple 的设备签名资格。
+- 已核对 Expo 官方要求：iOS 真机 device build 需要可创建证书、Bundle ID/App ID 和 provisioning profile 的 Apple Developer 权限；EAS 可代管凭据，但不能替代 Apple Developer 资格。
+- 已区分三个环节：云端编译可以由 Expo Free 计划发起；真实 iPhone 安装需要 Apple 签名；全能签只能对已有合法签名/可重新签名的应用包进行重新签名，不能把未签名 Simulator `.app` 变成可安装 iPhone 的 IPA。
+- 已核对合法零付费路径：EAS 可生成无需 Apple 账号的 iOS Simulator 构建，但它是针对 `iphonesimulator` 的 `.app`/归档，不是物理 iPhone 的 IPA，不能满足本项目最终安装目标。
+- 已补充 `ios.bundleIdentifier = com.becmaster.app`，并将应用显示名称改为 `BEC MASTER`、slug 改为 `bec-master`。Bundle Identifier 只是暂定值，真正构建前如果在 Apple 团队中冲突必须更换。
+- 已新增 `eas.json`：`development-simulator` 仅用于未签名 Simulator 构建，`production` 作为未来设备/商店构建配置；本阶段没有执行构建命令。
+- 当前结论：在“Windows + 不购买 Apple Developer Program + 不购买其他服务”的条件下，不能合法、可靠地生成可安装到真实 iPhone、再交给全能签使用的 IPA。可零付费生成的只有 Simulator 构建，不能替代 iPhone IPA。
+
+## 第七阶段测试
+
+- `npx tsc --noEmit`：通过。
+- `npx expo lint`：通过。
+- `npx expo install --check`：通过。
+- `npx expo config --type public`：通过；已确认 Expo SDK 58、iOS Bundle Identifier、`expo-audio` 麦克风权限、`expo-sqlite`、`expo-sharing` 和 iOS 平台配置。
+- 未执行 EAS/Expo Build、未登录 Expo、未登录 Apple、未创建付费资源、未生成 IPA。
+
+## 第七阶段需要用户决定的下一步
+
+- 若坚持真实 iPhone IPA，唯一必要的外部条件是拥有 Apple Developer Program 账号或获得合法授权的 Apple Developer 团队凭据；届时才可从 Windows 发起 EAS iOS device build。
+- 在没有该条件前，不建议消耗 Expo 构建额度；当前项目配置已保存，可在条件满足后继续。
+
 ## 本次测试
 
 - `npx tsc --noEmit`：通过。
