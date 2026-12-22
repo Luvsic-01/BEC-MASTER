@@ -202,3 +202,20 @@
 - Windows 限制：没有 iPhone 真机/模拟器，未声称通过真实录音权限、录音回放和本地文件删除测试。
 - 迁移测试使用 Node 24 内置 SQLite 在临时数据库文件中执行，测试结束后已清理临时文件。
 - 未执行 EAS Build，未消耗云构建额度，未生成 IPA。
+
+## 第八阶段：首次 iPhone 设备 IPA 构建核验（本次停止，未构建）
+
+- 通过 Windows Git Credential Manager 进行了只读 GitHub API 检查；未输出或保存凭据。
+- 已确认仓库 `Luvsic-01/BEC-MASTER` 仍为 Private，默认分支为 `master`。
+- 已确认仓库 Actions 权限接口返回 `enabled: true`、允许的 Actions 为 `all`。
+- 已确认远程仓库存在 `.github/workflows/build-unsigned-ios.yml` 文件；本地工作流仍配置为 `workflow_dispatch`、`macos-15`、`timeout-minutes: 30`，并上传 `build/unsigned-ios/BEC-MASTER-unsigned-iphoneos.ipa`。
+- 已确认本地脚本包含 `xcodebuild -sdk iphoneos`、关闭代码签名、`Payload/*.app` 打包和 IPA 输出逻辑。
+- 关键阻塞：GitHub Actions API 返回工作流总数为 0、运行记录为 0，且按工作流文件路径查询返回 404。也就是说，GitHub 当前尚未把远程文件登记为可手动触发的工作流；本次没有触发构建。
+- 计费阻塞：当前凭据可以读取仓库和 Actions 权限，但 GitHub 公开 REST API 的个人 Actions 账单接口返回 404，无法从本地只读检查确认当前剩余额度、付款方式和超额计费开关。按照用户的零付费要求，本次未触发任何云构建。
+- 未添加付款方式、未购买服务、未公开仓库、未修改业务代码、未消耗 Actions 构建额度、未生成 IPA。
+
+## 第八阶段本次测试与待办
+
+- 已通过本地静态检查：工作流存在、手动触发声明存在、runner 为 macOS、构建目标为 `iphoneos`、未签名参数存在、IPA 中 `Payload` 打包逻辑存在、30 分钟超时存在。
+- Windows 无法运行 `xcodebuild`、CocoaPods、macOS runner 或检查最终 Mach-O 设备架构，因此没有声称已生成或验证真机 IPA。
+- 下一步需要先在 GitHub 网页确认 Actions 页面已识别该 workflow，并在账户 Billing/Plans and usage 页面确认本月 Actions 余额和无付款方式；确认后再决定是否进行一次手动构建。
