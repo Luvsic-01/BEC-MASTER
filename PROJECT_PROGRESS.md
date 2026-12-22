@@ -149,6 +149,25 @@
 - 若坚持真实 iPhone IPA，唯一必要的外部条件是拥有 Apple Developer Program 账号或获得合法授权的 Apple Developer 团队凭据；届时才可从 Windows 发起 EAS iOS device build。
 - 在没有该条件前，不建议消耗 Expo 构建额度；当前项目配置已保存，可在条件满足后继续。
 
+## 第七阶段补充核实：未签名 iphoneos 构建路线
+
+- 三个概念已分开：`iphonesimulator` 构建面向模拟器且官方明确不签名；`iphoneos` 未签名构建面向真实设备架构但不能直接安装；签名分发还需要 Apple 证书、App ID/Bundle ID、provisioning profile 和设备/分发授权。
+- Apple/Xcode 的技术资料和 Apple Developer 论坛技术支持显示，Xcode 可在构建设置中关闭代码签名（`CODE_SIGNING_ALLOWED=NO`、`CODE_SIGNING_REQUIRED=NO`）来完成未签名编译；这证明“编译 iphoneos 目标”和“签名安装”不是同一步，但这不是 Apple 面向最终分发的受支持安装流程。
+- EAS/Expo 官方文档只明确提供不需要 Apple 凭据的 iOS Simulator profile（`ios.simulator: true`）；没有 documented 的 `eas.json` 选项把 iOS device build 切换成未签名 `iphoneos` artifact。EAS 的 iOS device build 文档要求 Apple Developer account。
+- 已新增 `scripts/build-unsigned-ios.sh`：在 macOS/Xcode 环境中运行 Expo prebuild、CocoaPods、`xcodebuild -sdk iphoneos`，关闭代码签名，并把生成的 `.app` 放入 `Payload/` 打包成 `BEC-MASTER-unsigned-iphoneos.ipa`。脚本明确标注产物未签名，不宣称可安装。
+- 已新增手动触发的 `.github/workflows/build-unsigned-ios.yml`，使用 GitHub-hosted `macos-15` runner 执行上述脚本并上传未签名 artifact；本阶段没有触发 workflow。
+- GitHub 官方说明：标准 macOS runner 对公开仓库免费；私有仓库使用包含额度，超出额度可能计费或在没有付款方式时停止。因此要把 GitHub 路线作为“保证零付费”方案，必须接受将源代码放在公开仓库，并受 GitHub 使用政策和容量限制约束。
+- 未签名 IPA 不能冒充可安装 IPA；全能签是否接受该具体产物、如何处理嵌套 Framework 签名和权限，必须由实际签名工具/设备验证，本项目没有做出兼容性承诺。
+
+## 第七阶段补充测试
+
+- `npx tsc --noEmit`：通过。
+- `npx expo lint`：通过。
+- `npx expo install --check`：通过。
+- `npx expo config --type public`：通过。
+- `npx tsx scripts/validate-vocabulary.ts`：通过；现有数据库/备份自动化测试未受构建配置影响。
+- 未在 Windows 执行 `xcodebuild`、CocoaPods 或 GitHub workflow；没有 macOS/Xcode，因此未声称已真实生成未签名 `iphoneos` IPA。
+
 ## 本次测试
 
 - `npx tsc --noEmit`：通过。
