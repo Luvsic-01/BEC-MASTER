@@ -168,6 +168,15 @@
 - `npx tsx scripts/validate-vocabulary.ts`：通过；现有数据库/备份自动化测试未受构建配置影响。
 - 未在 Windows 执行 `xcodebuild`、CocoaPods 或 GitHub workflow；没有 macOS/Xcode，因此未声称已真实生成未签名 `iphoneos` IPA。
 
+## 私有 GitHub Actions 零费用核实补充
+
+- GitHub Free 个人账号的私有仓库包含每月 2,000 个标准 Actions 分钟，但官方同时以 `$12 USD` 月度 compute allowance 管理私有仓库使用。
+- 标准 macOS runner 当前价格为 `$0.062/分钟`，因此 `$12` 大约只覆盖 193 个 macOS runner 分钟；2,000 分钟不能按 macOS 分钟直接理解。
+- 超出包含额度后，如果账号没有有效付款方式，GitHub 官方说明会阻止继续使用；如果账号添加了付款方式，超出部分会按实际 runner 分钟计费。当前账号是否已有用量、剩余额度和付款方式，必须登录 GitHub 后才能核实。
+- 现有 workflow 仍是 `workflow_dispatch` 手动触发，未自动运行；已增加 `timeout-minutes: 30`，单次最长 macOS runner 时间约为 `$1.86` 的计费价值，降低误触发风险，但无法替代“不要添加付款方式”和“先确认账户余量”。
+- 私有仓库路线在“GitHub Free 个人账号、无付款方式、月度剩余额度足够、只手动触发一次”的条件下可以保持零实际支付；不能在未登录前保证当前账户一定有足够余额，也不能承诺 30 分钟内一定完成 Xcode 构建。
+- 本次没有创建 GitHub 仓库、上传代码、登录账号或触发 workflow。
+
 ## 本次测试
 
 - `npx tsc --noEmit`：通过。
