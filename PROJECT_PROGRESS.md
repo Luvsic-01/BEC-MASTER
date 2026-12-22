@@ -168,6 +168,14 @@
 - `npx tsx scripts/validate-vocabulary.ts`：通过；现有数据库/备份自动化测试未受构建配置影响。
 - 未在 Windows 执行 `xcodebuild`、CocoaPods 或 GitHub workflow；没有 macOS/Xcode，因此未声称已真实生成未签名 `iphoneos` IPA。
 
+## 私有 GitHub 仓库同步状态
+
+- 已确认仓库地址为 `https://github.com/Luvsic-01/BEC-MASTER`，用户已确认可见性为 Private。
+- 已完成本地敏感信息检查：当前文件和全部 Git 历史未发现常见密码、Token、私钥模式；未跟踪数据库、SQLite、录音或个人备份文件。
+- 已安装 GitHub CLI 2.108.0；设备码登录接口超时，但 Windows Git Credential Manager 已通过浏览器完成 HTTPS 授权并成功推送。
+- 已推送提交 `004bccd docs: verify private GitHub Actions cost limits`，远程 `master` 与本地提交一致。
+- 未上传公开仓库，未添加付款方式，未触发 GitHub Actions 或其他云构建。
+
 ## 私有 GitHub Actions 零费用核实补充
 
 - GitHub Free 个人账号的私有仓库包含每月 2,000 个标准 Actions 分钟，但官方同时以 `$12 USD` 月度 compute allowance 管理私有仓库使用。
