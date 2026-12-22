@@ -5,7 +5,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
-  const icon = (glyph: string) => ({ color }: { color: any }) => <Text style={{ color, fontSize: 21 }}>{glyph}</Text>;
+  const icon = (glyph: string) => function TabGlyph({ color }: { color: any }) { return <Text style={{ color, fontSize: 21 }}>{glyph}</Text>; };
   return <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: Colors[colorScheme].tint, tabBarLabelStyle: { fontSize: 11 } }}>
     <Tabs.Screen name="index" options={{ title: '首页', tabBarIcon: icon('⌂') }} />
     <Tabs.Screen name="learn" options={{ title: '学习', tabBarIcon: icon('▣') }} />
